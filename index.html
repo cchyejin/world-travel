@@ -1,0 +1,1702 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌍 World Travel Planner</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: radial-gradient(ellipse at 40% 30%, #2d0a5e 0%, #0f0025 40%, #000008 100%);
+    min-height: 100vh;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: #e8e0ff;
+    overflow: hidden;
+  }
+
+  /* ── Stars Canvas ── */
+  #stars-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ── Header ── */
+  header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px;
+    background: rgba(10, 0, 30, 0.6);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(150, 80, 255, 0.2);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    background: linear-gradient(135deg, #c084fc, #f0abfc, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .brand-globe { font-size: 1.6rem; -webkit-text-fill-color: initial; }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .btn-pill {
+    padding: 6px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(150, 80, 255, 0.5);
+    background: rgba(80, 20, 160, 0.3);
+    color: #d8b4fe;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn-pill:hover { background: rgba(120, 40, 220, 0.5); border-color: #a855f7; }
+  .btn-pill.active { background: rgba(168, 85, 247, 0.5); border-color: #c084fc; color: #fff; }
+
+  /* ── Globe Container ── */
+  #globe-container {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #globe-container canvas {
+    filter: brightness(1.3) saturate(1.05);
+  }
+
+  /* ── Hint Text ── */
+  #hint {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    font-size: 0.78rem;
+    color: rgba(200, 160, 255, 0.6);
+    letter-spacing: 1px;
+    pointer-events: none;
+    animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+
+  /* ── Tooltip ── */
+  #tooltip {
+    position: fixed;
+    z-index: 200;
+    pointer-events: none;
+    background: rgba(10, 0, 30, 0.92);
+    border: 1px solid rgba(168, 85, 247, 0.5);
+    border-radius: 12px;
+    padding: 12px 16px;
+    min-width: 200px;
+    max-width: 260px;
+    display: none;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 24px rgba(120, 40, 220, 0.4);
+  }
+  .tooltip-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #f0e6ff;
+    margin-bottom: 6px;
+  }
+  .tooltip-row {
+    font-size: 0.78rem;
+    color: #c084fc;
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+  .tooltip-months {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .tooltip-month-chip {
+    background: rgba(168, 85, 247, 0.3);
+    border: 1px solid rgba(168, 85, 247, 0.5);
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 0.72rem;
+    color: #e9d5ff;
+  }
+  .tooltip-hint {
+    margin-top: 8px;
+    font-size: 0.7rem;
+    color: rgba(200,160,255,0.5);
+    text-align: right;
+  }
+
+  /* ── Panel Backdrop ── */
+  #panel-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 140;
+    background: rgba(0, 0, 0, 0);
+    pointer-events: none;
+    transition: background 0.35s ease;
+  }
+  #panel-backdrop.open {
+    background: rgba(0, 0, 10, 0.45);
+    pointer-events: auto;
+  }
+
+  /* ── Side Panel ── */
+  #side-panel {
+    position: fixed;
+    top: 0; right: 0;
+    width: 380px;
+    height: 100vh;
+    z-index: 150;
+    background: rgba(8, 0, 25, 0.95);
+    border-left: 1px solid rgba(168, 85, 247, 0.3);
+    backdrop-filter: blur(16px);
+    transform: translateX(100%);
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
+    overflow-y: auto;
+    overflow-anchor: none;
+    display: flex;
+    flex-direction: column;
+  }
+  #side-panel.open { transform: translateX(0); }
+  #side-panel.closing {
+    transition: transform 0.32s cubic-bezier(0.4, 0, 0.8, 1);
+  }
+
+  .panel-header {
+    padding: 70px 24px 20px;
+    border-bottom: 1px solid rgba(168,85,247,0.15);
+    background: linear-gradient(180deg, rgba(60,10,120,0.4) 0%, transparent 100%);
+  }
+  .panel-flag { font-size: 3rem; line-height: 1; }
+  .panel-name-ko {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: #f0e6ff;
+    margin-top: 8px;
+  }
+  .panel-name-en {
+    font-size: 0.9rem;
+    color: #a78bfa;
+    margin-top: 2px;
+  }
+  .panel-region-badge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .panel-body { padding: 20px 24px; flex: 1; }
+
+  .section-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #7c3aed;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    margin-top: 20px;
+  }
+  .section-title:first-child { margin-top: 0; }
+
+  /* Month Bar */
+  .month-bar-wrap {
+    display: flex;
+    gap: 3px;
+    align-items: flex-end;
+    height: 36px;
+    margin-bottom: 6px;
+  }
+  .month-tick { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; }
+  .tick-bar {
+    width: 100%;
+    border-radius: 3px 3px 0 0;
+    transition: all 0.3s;
+  }
+  .tick-bar.active { height: 20px; background: #f0b429; }
+  .tick-bar.inactive { height: 8px; background: rgba(255,255,255,0.1); }
+  .tick-label { font-size: 0.58rem; color: rgba(200,160,255,0.5); }
+  .tick-label.active { color: #f0b429; font-weight: 700; }
+
+  .best-months-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .month-chip {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(240, 180, 41, 0.15);
+    border: 1px solid rgba(240, 180, 41, 0.4);
+    font-size: 0.8rem;
+    color: #fbbf24;
+    font-weight: 600;
+  }
+
+  /* Exchange Rate */
+  .rate-box {
+    background: rgba(30, 10, 60, 0.6);
+    border: 1px solid rgba(168,85,247,0.2);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .rate-main {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #f0e6ff;
+  }
+  .rate-sub {
+    font-size: 0.78rem;
+    color: #a78bfa;
+    margin-top: 4px;
+  }
+
+  /* Info blocks */
+  .info-text {
+    font-size: 0.85rem;
+    color: #c4b5fd;
+    line-height: 1.6;
+    background: rgba(20,5,50,0.4);
+    border-radius: 10px;
+    padding: 12px 14px;
+    border-left: 2px solid rgba(168,85,247,0.4);
+  }
+
+  /* 2D Map */
+  #country-map-svg {
+    width: 100%;
+    height: 160px;
+    background: rgba(20,5,50,0.4);
+    border-radius: 10px;
+    border: 1px solid rgba(168,85,247,0.2);
+    overflow: hidden;
+  }
+
+  /* Visit Button */
+  .visit-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    border: none;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s;
+    margin-top: 8px;
+  }
+  .visit-btn.not-visited {
+    background: rgba(168,85,247,0.2);
+    border: 1.5px solid rgba(168,85,247,0.5);
+    color: #c084fc;
+  }
+  .visit-btn.not-visited:hover { background: rgba(168,85,247,0.35); }
+  .visit-btn.visited {
+    background: rgba(34,197,94,0.2);
+    border: 1.5px solid rgba(34,197,94,0.5);
+    color: #4ade80;
+  }
+
+  .panel-close {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(168,85,247,0.4);
+    background: rgba(30,10,60,0.6);
+    color: #a78bfa;
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    z-index: 10;
+  }
+  .panel-close:hover { background: rgba(80,20,160,0.6); color: #fff; }
+
+  /* ── Visited Dropdown ── */
+  #visited-dropdown {
+    position: fixed;
+    top: 60px;
+    right: 24px;
+    z-index: 300;
+    background: rgba(8,0,25,0.97);
+    border: 1px solid rgba(168,85,247,0.4);
+    border-radius: 16px;
+    padding: 16px;
+    min-width: 240px;
+    max-height: 400px;
+    overflow-y: auto;
+    display: none;
+    backdrop-filter: blur(16px);
+    box-shadow: 0 8px 40px rgba(100,0,200,0.4);
+  }
+  #visited-dropdown.open { display: block; }
+  .visited-dropdown-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #7c3aed;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .visited-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    font-size: 0.85rem;
+    color: #d8b4fe;
+  }
+  .visited-item:hover { background: rgba(80,20,160,0.3); }
+  .visited-empty {
+    color: rgba(200,160,255,0.4);
+    font-size: 0.82rem;
+    text-align: center;
+    padding: 20px 0;
+  }
+
+  /* Region badge colors */
+  .badge-asia     { background: rgba(56,189,248,0.15); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.3); }
+  .badge-europe   { background: rgba(167,139,250,0.15); color: #c4b5fd; border: 1px solid rgba(167,139,250,0.3); }
+  .badge-americas { background: rgba(251,113,133,0.15); color: #fda4af; border: 1px solid rgba(251,113,133,0.3); }
+  .badge-oceania  { background: rgba(52,211,153,0.15); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.3); }
+  .badge-midafrica{ background: rgba(251,191,36,0.15); color: #fcd34d; border: 1px solid rgba(251,191,36,0.3); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(168,85,247,0.4); border-radius: 2px; }
+
+  @media (max-width: 600px) {
+    #side-panel { width: 100vw; }
+  }
+
+  /* ── Onboarding Modal ── */
+  #onboarding-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 10, 0.7);
+    backdrop-filter: blur(6px);
+    animation: fadeInOverlay 0.6s ease;
+  }
+  #onboarding-overlay.hiding {
+    animation: fadeOutOverlay 0.45s ease forwards;
+  }
+  @keyframes fadeInOverlay {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes fadeOutOverlay {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+  }
+
+  #onboarding-card {
+    position: relative;
+    max-width: 460px;
+    width: 90%;
+    padding: 40px 36px 32px;
+    border-radius: 24px;
+    background: linear-gradient(135deg, rgba(30,5,70,0.97) 0%, rgba(10,0,30,0.97) 100%);
+    border: 1px solid rgba(168,85,247,0.35);
+    box-shadow: 0 0 60px rgba(120,40,255,0.25), 0 0 120px rgba(80,0,200,0.1);
+    text-align: center;
+    animation: slideUpCard 0.55s cubic-bezier(0.16,1,0.3,1);
+  }
+  @keyframes slideUpCard {
+    from { opacity: 0; transform: translateY(32px) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .onboarding-emoji-top {
+    font-size: 3.2rem;
+    display: block;
+    margin-bottom: 16px;
+    animation: floatEmoji 3s ease-in-out infinite;
+  }
+  @keyframes floatEmoji {
+    0%, 100% { transform: translateY(0); }
+    50%       { transform: translateY(-8px); }
+  }
+
+  .onboarding-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #e0aaff, #c084fc, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 20px;
+    line-height: 1.4;
+  }
+
+  .onboarding-steps {
+    list-style: none;
+    margin: 0 0 28px;
+    padding: 0;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .onboarding-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 0.92rem;
+    color: rgba(220,200,255,0.88);
+    line-height: 1.5;
+  }
+  .onboarding-steps li .step-icon {
+    font-size: 1.3rem;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .onboarding-divider {
+    width: 48px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(168,85,247,0.5), transparent);
+    margin: 0 auto 24px;
+  }
+
+  #onboarding-start-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 32px;
+    border-radius: 999px;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: 600;
+    background: linear-gradient(135deg, #9333ea, #7c3aed);
+    color: #fff;
+    box-shadow: 0 0 24px rgba(147,51,234,0.45);
+    transition: transform 0.18s, box-shadow 0.18s;
+    letter-spacing: 0.3px;
+  }
+  #onboarding-start-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 36px rgba(147,51,234,0.65);
+  }
+  #onboarding-start-btn:active { transform: scale(0.97); }
+</style>
+</head>
+<body>
+
+<canvas id="stars-canvas"></canvas>
+
+<!-- Onboarding Modal -->
+<div id="onboarding-overlay">
+  <div id="onboarding-card">
+    <span class="onboarding-emoji-top">🌍</span>
+    <div class="onboarding-title">세계 여행 플래너에<br>오신 걸 환영해요!</div>
+    <div class="onboarding-divider"></div>
+    <ul class="onboarding-steps">
+      <li>
+        <span class="step-icon">🗺️</span>
+        <span>지구본을 <strong>드래그</strong>해서 세계 곳곳을 탐험해보세요</span>
+      </li>
+      <li>
+        <span class="step-icon">✈️</span>
+        <span>나라를 <strong>클릭</strong>하면 여행하기 좋은 달과 여행 팁을 확인할 수 있어요</span>
+      </li>
+      <li>
+        <span class="step-icon">📍</span>
+        <span>다녀온 나라에 <strong>핀을 꽂아</strong> 나만의 여행 지도를 완성해보세요</span>
+      </li>
+    </ul>
+    <button id="onboarding-start-btn" onclick="closeOnboarding()">
+      🚀 탐험 시작하기
+    </button>
+  </div>
+</div>
+
+<header>
+  <div class="brand">
+    <span class="brand-globe">🌍</span>
+    <span id="brand-text">World Travel Planner</span>
+  </div>
+  <div class="header-controls">
+    <button class="btn-pill" id="lang-btn" onclick="toggleLang()">한국어</button>
+    <button class="btn-pill" id="visited-btn" onclick="toggleVisitedDropdown()">
+      ✈ <span id="visited-count">0</span><span id="txt-countries"> 나라 방문</span>
+    </button>
+  </div>
+</header>
+
+<div id="globe-container"></div>
+
+<div id="hint" id="hint-text">🖱 드래그해서 지구본을 돌려보세요 · 나라를 클릭하면 여행 정보를 볼 수 있어요</div>
+
+<!-- Tooltip -->
+<div id="tooltip">
+  <div class="tooltip-name" id="tt-name"></div>
+  <div class="tooltip-row" id="tt-season"></div>
+  <div class="tooltip-months" id="tt-months"></div>
+  <div class="tooltip-row" id="tt-rate"></div>
+  <div class="tooltip-hint" id="tt-hint"></div>
+</div>
+
+<!-- Panel Backdrop -->
+<div id="panel-backdrop" onclick="closePanel()"></div>
+
+<!-- Side Panel -->
+<div id="side-panel">
+  <button class="panel-close" onclick="closePanel()">✕</button>
+  <div class="panel-header">
+    <div class="panel-flag" id="panel-flag"></div>
+    <div class="panel-name-ko" id="panel-name-ko"></div>
+    <div class="panel-name-en" id="panel-name-en"></div>
+    <span class="panel-region-badge" id="panel-region-badge"></span>
+  </div>
+  <div class="panel-body">
+    <div class="section-title" id="txt-best-months-label">최적 여행 시즌</div>
+    <div class="month-bar-wrap" id="panel-month-bar"></div>
+    <div class="best-months-list" id="panel-month-chips"></div>
+
+    <div class="section-title" id="txt-exchange-label">환율 (KRW 기준)</div>
+    <div class="rate-box">
+      <div class="rate-main" id="panel-rate-main"></div>
+      <div class="rate-sub" id="panel-rate-sub"></div>
+    </div>
+
+    <div class="section-title" id="txt-map-label">지도</div>
+    <svg id="country-map-svg" viewBox="0 0 320 160"></svg>
+
+    <div class="section-title" id="txt-weather-label">날씨 & 시즌</div>
+    <div class="info-text" id="panel-weather"></div>
+
+    <div class="section-title" id="txt-tips-label">여행 팁</div>
+    <div class="info-text" id="panel-tips"></div>
+
+    <button class="visit-btn not-visited" id="visit-btn" onclick="toggleCurrentVisited()">
+      <span id="visit-btn-text">+ 방문한 나라로 체크하기</span>
+    </button>
+  </div>
+</div>
+
+<!-- Visited Dropdown -->
+<div id="visited-dropdown">
+  <div class="visited-dropdown-title" id="txt-visited-title">방문한 나라</div>
+  <div id="visited-list"></div>
+</div>
+
+<script src="https://unpkg.com/globe.gl@2.30.0/dist/globe.gl.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+const TRAVEL_DATA = {
+  "JP": { flag:"🇯🇵", name:{ko:"일본",en:"Japan"}, region:"asia",
+    bestMonths:[3,4,10,11], season:{ko:"봄·가을",en:"Spring & Autumn"},
+    weather:{ko:"3~4월 벚꽃 시즌과 10~11월 단풍 시즌. 온화한 기온 15~22°C로 관광하기 최적.",en:"Cherry blossom Mar-Apr, autumn foliage Oct-Nov. Mild 15-22°C."},
+    tips:{ko:"벚꽃 시즌은 1~2개월 전 예약 필수. JR패스 미리 구입. IC카드(Suica) 준비.",en:"Book 1-2 months early for cherry blossom. Buy JR Pass in advance."} },
+  "TH": { flag:"🇹🇭", name:{ko:"태국",en:"Thailand"}, region:"asia",
+    bestMonths:[11,12,1,2,3], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"11~3월 건기로 맑고 덥지 않아 여행 최적. 4~10월 우기로 스콜 잦음.",en:"Dry season Nov-Mar, sunny and comfortable. Rainy season Apr-Oct."},
+    tips:{ko:"사원 방문 시 어깨·무릎 가리는 복장 필수. 바가지요금 주의.",en:"Cover shoulders and knees at temples. Beware of overpricing."} },
+  "VN": { flag:"🇻🇳", name:{ko:"베트남",en:"Vietnam"}, region:"asia",
+    bestMonths:[11,12,1,2,3], season:{ko:"건기 (북부 기준)",en:"Dry Season"},
+    weather:{ko:"북부(하노이)는 11~4월 건조·선선. 남부(호치민)는 12~4월 건기.",en:"North: Nov-Apr dry and mild. South: Dec-Apr dry season."},
+    tips:{ko:"지역별 기후 차이 큼. 오토바이 교통에 주의. 바인미, 포 등 길거리 음식 도전.",en:"Climate varies by region. Watch for motorbike traffic. Try street food."} },
+  "TW": { flag:"🇹🇼", name:{ko:"대만",en:"Taiwan"}, region:"asia",
+    bestMonths:[9,10,11,3,4], season:{ko:"봄·가을",en:"Spring & Autumn"},
+    weather:{ko:"9~11월 가을이 맑고 선선. 3~4월 봄도 좋음. 여름은 덥고 태풍 주의.",en:"Autumn Sep-Nov is clear and mild. Spring Mar-Apr also great."},
+    tips:{ko:"야시장 필수 방문. MRT로 이동 편리. 이지카드 구입 추천.",en:"Must visit night markets. Easy by MRT. Get EasyCard for transit."} },
+  "HK": { flag:"🇭🇰", name:{ko:"홍콩",en:"Hong Kong"}, region:"asia",
+    bestMonths:[10,11,12,1,2], season:{ko:"가을·겨울",en:"Autumn & Winter"},
+    weather:{ko:"10~2월 선선하고 맑음. 3~9월 덥고 습하며 태풍 잦음.",en:"Oct-Feb cool and clear. Mar-Sep hot, humid, typhoon risk."},
+    tips:{ko:"옥토퍼스카드로 교통·쇼핑 편리. 빅토리아 피크 일몰 추천. 딤섬 필수.",en:"Octopus Card is essential. Victoria Peak at sunset. Must try dim sum."} },
+  "SG": { flag:"🇸🇬", name:{ko:"싱가포르",en:"Singapore"}, region:"asia",
+    bestMonths:[2,3,6,7], season:{ko:"상대적 건기",en:"Relatively Dry"},
+    weather:{ko:"연중 더운 열대 기후. 2~3월, 6~7월이 상대적으로 비가 적음.",en:"Tropical year-round. Feb-Mar and Jun-Jul are relatively drier."},
+    tips:{ko:"씹는 껌 반입 금지. MRT로 주요 관광지 연결. 호커센터 음식 강추.",en:"Chewing gum import banned. Great MRT coverage. Try hawker centres."} },
+  "ID": { flag:"🇮🇩", name:{ko:"인도네시아(발리)",en:"Indonesia (Bali)"}, region:"asia",
+    bestMonths:[5,6,7,8,9,10], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"5~10월 건기로 맑고 서핑 최적. 11~4월 우기, 스콜 자주 옴.",en:"Dry season May-Oct, great for surfing. Wet season Nov-Apr."},
+    tips:{ko:"신성한 장소에서 사롱(천) 착용. 바가지 택시 주의. 우붓 쌀 논 꼭 방문.",en:"Wear sarong at temples. Negotiate taxi fares. Visit Ubud rice terraces."} },
+  "PH": { flag:"🇵🇭", name:{ko:"필리핀",en:"Philippines"}, region:"asia",
+    bestMonths:[12,1,2,3,4,5], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"12~5월 건기. 엘니도·코론 등 섬 여행 최적. 6~11월 태풍·우기.",en:"Dry season Dec-May. Best for island hopping. Typhoon Jun-Nov."},
+    tips:{ko:"섬마다 날씨 다름. 페리 이동 시 날씨 확인 필수. 현금 위주.",en:"Weather varies by island. Check ferry schedules. Mostly cash economy."} },
+  "IN": { flag:"🇮🇳", name:{ko:"인도",en:"India"}, region:"asia",
+    bestMonths:[10,11,12,1,2,3], season:{ko:"겨울",en:"Winter / Cool Season"},
+    weather:{ko:"10~3월이 덜 덥고 쾌적. 4~6월 극심한 더위. 7~9월 몬순.",en:"Oct-Mar cooler and comfortable. Apr-Jun extreme heat. Jul-Sep monsoon."},
+    tips:{ko:"물은 반드시 생수. 여행자 보험 필수. 지역별 문화·음식 크게 다름.",en:"Only drink bottled water. Travel insurance essential. Culture varies widely."} },
+  "NP": { flag:"🇳🇵", name:{ko:"네팔",en:"Nepal"}, region:"asia",
+    bestMonths:[3,4,5,10,11], season:{ko:"봄·가을 (트레킹 시즌)",en:"Spring & Autumn (Trekking)"},
+    weather:{ko:"3~5월 봄, 10~11월 가을이 히말라야 트레킹 최적. 맑고 가시거리 좋음.",en:"Mar-May spring, Oct-Nov autumn are peak trekking seasons."},
+    tips:{ko:"트레킹 허가증 필수. 고산병 주의, 천천히 고도 적응. 체력 관리 중요.",en:"Trekking permits required. Acclimatize slowly to avoid altitude sickness."} },
+  "KH": { flag:"🇰🇭", name:{ko:"캄보디아",en:"Cambodia"}, region:"asia",
+    bestMonths:[11,12,1,2,3], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"11~3월 건기. 앙코르와트 방문 최적 시기. 4~10월은 덥고 비 많음.",en:"Dry season Nov-Mar, best for Angkor Wat. Apr-Oct hot and wet."},
+    tips:{ko:"앙코르와트 일출은 꼭 경험. 툭툭이 흥정 필수. 달러 사용 가능.",en:"Sunrise at Angkor Wat is unmissable. Bargain for tuk-tuks. USD widely accepted."} },
+  "MM": { flag:"🇲🇲", name:{ko:"미얀마",en:"Myanmar"}, region:"asia",
+    bestMonths:[11,12,1,2], season:{ko:"건기 (쾌적)",en:"Dry & Cool Season"},
+    weather:{ko:"11~2월 서늘하고 맑아 여행 최적. 3~5월 극더위. 6~10월 우기.",en:"Nov-Feb cool and dry, best travel time. Mar-May very hot. Jun-Oct monsoon."},
+    tips:{ko:"사원에서 신발 벗기. 불교 문화 존중. 인터넷·카드 제한될 수 있음.",en:"Remove shoes at temples. Respect Buddhist culture. Limited internet/cards."} },
+  "MY": { flag:"🇲🇾", name:{ko:"말레이시아",en:"Malaysia"}, region:"asia",
+    bestMonths:[3,4,5,6,7,8], season:{ko:"서해안 건기",en:"West Coast Dry Season"},
+    weather:{ko:"서해안(쿠알라룸푸르·페낭)은 3~9월 건조. 동해안은 11~2월 우기.",en:"West coast (KL, Penang) dry Mar-Sep. East coast wet Nov-Feb."},
+    tips:{ko:"말레이시아 음식은 세계 최고 수준. MRT·그랩 편리. 복장 존중 필요.",en:"Malaysian food is world-class. Grab and MRT are convenient. Dress modestly."} },
+  "MV": { flag:"🇲🇻", name:{ko:"몰디브",en:"Maldives"}, region:"asia",
+    bestMonths:[11,12,1,2,3,4], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"11~4월 건기, 맑고 파도 잔잔. 5~10월 우기, 스노클링은 가능.",en:"Dry season Nov-Apr, calm seas. Wet season May-Oct but still diveable."},
+    tips:{ko:"수상방갈로는 최소 1년 전 예약 추천. 스노클링·다이빙 최적지.",en:"Book water bungalows 1 year ahead. Best snorkeling and diving."} },
+  "LA": { flag:"🇱🇦", name:{ko:"라오스",en:"Laos"}, region:"asia",
+    bestMonths:[11,12,1,2,3], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"11~3월 건기로 선선하고 맑음. 4~10월은 덥고 비가 많음.",en:"Dry season Nov-Mar, cool and clear. Apr-Oct hot and wet."},
+    tips:{ko:"루앙프라방 불교 탁발 이른 아침 경험. 느긋한 여행 페이스. 현금 필수.",en:"Wake early for monk alms in Luang Prabang. Slow pace. Bring cash."} },
+  "CN": { flag:"🇨🇳", name:{ko:"중국",en:"China"}, region:"asia",
+    bestMonths:[4,5,9,10], season:{ko:"봄·가을",en:"Spring & Autumn"},
+    weather:{ko:"4~5월 봄, 9~10월 가을이 맑고 온화. 여름은 덥고 겨울은 추움.",en:"Spring Apr-May, autumn Sep-Oct are mild and clear."},
+    tips:{ko:"VPN 필요. 중국판 앱(WeChat·위챗페이) 미리 설치. 만리장성은 이른 아침 방문.",en:"VPN needed. Install WeChat and WeChatPay. Visit Great Wall early morning."} },
+
+  // Europe
+  "FR": { flag:"🇫🇷", name:{ko:"프랑스",en:"France"}, region:"europe",
+    bestMonths:[5,6,9,10], season:{ko:"초여름·가을",en:"Early Summer & Autumn"},
+    weather:{ko:"5~6월 선선하고 관광객 적음. 9~10월 가을도 아름답고 쾌적.",en:"May-Jun pleasant with fewer crowds. Sep-Oct beautiful autumn."},
+    tips:{ko:"루브르는 온라인 예매 필수. 파리 지하철 카르네(묶음권) 구입. 소매치기 주의.",en:"Book Louvre online. Get metro carnet. Beware of pickpockets."} },
+  "IT": { flag:"🇮🇹", name:{ko:"이탈리아",en:"Italy"}, region:"europe",
+    bestMonths:[4,5,6,9,10], season:{ko:"봄·초여름·가을",en:"Spring, Early Summer & Autumn"},
+    weather:{ko:"4~6월, 9~10월이 덜 붐비고 날씨 쾌적. 7~8월은 덥고 인파 많음.",en:"Apr-Jun and Sep-Oct less crowded, pleasant. Jul-Aug hot and busy."},
+    tips:{ko:"바티칸·콜로세움 온라인 예매 필수. 아이스크림(젤라또)은 앉으면 비쌈.",en:"Book Vatican and Colosseum online. Gelato cheaper when standing."} },
+  "ES": { flag:"🇪🇸", name:{ko:"스페인",en:"Spain"}, region:"europe",
+    bestMonths:[3,4,5,9,10,11], season:{ko:"봄·가을",en:"Spring & Autumn"},
+    weather:{ko:"봄·가을 온화하고 화창. 여름은 내륙 매우 더움. 바르셀로나 해안은 6~8월도 괜찮.",en:"Spring and autumn mild and sunny. Interior very hot in summer."},
+    tips:{ko:"사그라다파밀리아 6개월 전 예매. 시에스타 시간 상점 닫힘. 탭파스 바 추천.",en:"Book Sagrada Família months ahead. Siesta hours affect shops. Try tapas bars."} },
+  "GR": { flag:"🇬🇷", name:{ko:"그리스",en:"Greece"}, region:"europe",
+    bestMonths:[5,6,9,10], season:{ko:"봄·초가을",en:"Late Spring & Early Autumn"},
+    weather:{ko:"5~6월, 9~10월 섬 여행 최적. 7~8월은 최고 성수기이나 덥고 비쌈.",en:"May-Jun and Sep-Oct ideal for islands. Jul-Aug peak, hot and expensive."},
+    tips:{ko:"산토리니·미코노스는 일찍 예약. 올리브오일·페타치즈 꼭 맛볼 것.",en:"Book Santorini early. Must try local olive oil and feta cheese."} },
+  "PT": { flag:"🇵🇹", name:{ko:"포르투갈",en:"Portugal"}, region:"europe",
+    bestMonths:[3,4,5,9,10], season:{ko:"봄·가을",en:"Spring & Autumn"},
+    weather:{ko:"봄·가을 서늘하고 화창. 여름은 더울 수 있으나 해변은 좋음.",en:"Spring and autumn cool and sunny. Summer warm on beaches."},
+    tips:{ko:"리스본 트램28번 꼭 탑승. 파스텔드나타(에그타르트) 필수. 유럽 중 물가 저렴.",en:"Ride Tram 28 in Lisbon. Try Pastel de Nata. Affordable for Europe."} },
+  "GB": { flag:"🇬🇧", name:{ko:"영국",en:"United Kingdom"}, region:"europe",
+    bestMonths:[5,6,7,8,9], season:{ko:"여름",en:"Summer"},
+    weather:{ko:"5~9월이 가장 날씨 좋고 해가 길음. 겨울은 흐리고 비 많음.",en:"May-Sep best weather with long days. Winter overcast and rainy."},
+    tips:{ko:"박물관 대부분 무료. 오이스터카드 필수. 이른 예약 시 열차 저렴.",en:"Most museums free. Get Oyster card. Book trains early for deals."} },
+  "DE": { flag:"🇩🇪", name:{ko:"독일",en:"Germany"}, region:"europe",
+    bestMonths:[5,6,7,8,9], season:{ko:"여름",en:"Summer"},
+    weather:{ko:"5~9월 온화하고 쾌적. 10월 뮌헨 옥토버페스트. 크리스마스 마켓은 12월.",en:"May-Sep mild and pleasant. Oct Oktoberfest. Dec Christmas markets."},
+    tips:{ko:"옥토버페스트는 1년 전 숙소 예약. 독일 철도(DB) 조기 구매 시 저렴.",en:"Book Oktoberfest accommodation 1 year ahead. DB trains cheaper early."} },
+  "NL": { flag:"🇳🇱", name:{ko:"네덜란드",en:"Netherlands"}, region:"europe",
+    bestMonths:[4,5,6,7,8,9], season:{ko:"봄·여름",en:"Spring & Summer"},
+    weather:{ko:"4~5월 튤립 시즌. 여름 온화하고 자전거 타기 좋음.",en:"Apr-May tulip season. Summer mild and great for cycling."},
+    tips:{ko:"큰링스 튤립 축제 4월. 자전거 대여 필수 경험. 암스테르담 운하 투어.",en:"Keukenhof tulips in April. Rent a bike. Take a canal tour in Amsterdam."} },
+  "CZ": { flag:"🇨🇿", name:{ko:"체코",en:"Czech Republic"}, region:"europe",
+    bestMonths:[5,6,7,8,9], season:{ko:"봄~가을",en:"Spring to Autumn"},
+    weather:{ko:"5~9월 온화하고 맑음. 프라하 구시가지 관광에 최적.",en:"May-Sep mild and clear. Perfect for exploring Prague old town."},
+    tips:{ko:"체스키크룸로프 당일치기 추천. 맥주 최고 품질 저렴. 체코 크로나 사용.",en:"Day trip to Cesky Krumlov recommended. Great cheap beer. Use Czech Koruna."} },
+  "AT": { flag:"🇦🇹", name:{ko:"오스트리아",en:"Austria"}, region:"europe",
+    bestMonths:[6,7,8,12], season:{ko:"여름·겨울",en:"Summer & Winter"},
+    weather:{ko:"6~8월 알프스 하이킹. 12월 빈 크리스마스 마켓과 스키 시즌.",en:"Jun-Aug Alps hiking. Dec Vienna Christmas markets and ski season."},
+    tips:{ko:"빈 클래식 음악 공연 미리 예약. 잘츠부르크 모차르트 생가 방문. 비엔나 카페 문화.",en:"Book Vienna concerts early. Visit Mozart's birthplace in Salzburg."} },
+  "CH": { flag:"🇨🇭", name:{ko:"스위스",en:"Switzerland"}, region:"europe",
+    bestMonths:[6,7,8,12,1], season:{ko:"여름·겨울",en:"Summer & Winter"},
+    weather:{ko:"6~8월 알프스 트레킹. 12~2월 스키 시즌. 융프라우는 겨울에도 장관.",en:"Jun-Aug Alps trekking. Dec-Feb ski season. Jungfrau stunning in winter."},
+    tips:{ko:"물가 매우 비쌈. 스위스 패스 구입 추천. 점심 세트가 저녁보다 저렴.",en:"Very expensive. Swiss Pass recommended. Lunch sets cheaper than dinner."} },
+  "HU": { flag:"🇭🇺", name:{ko:"헝가리",en:"Hungary"}, region:"europe",
+    bestMonths:[4,5,6,7,8,9,10], season:{ko:"봄~가을",en:"Spring to Autumn"},
+    weather:{ko:"4~10월 온화하고 쾌적. 부다페스트 유람선과 온천 즐기기 좋음.",en:"Apr-Oct mild and pleasant. Great for Danube cruise and thermal baths."},
+    tips:{ko:"세체니 온천 꼭 방문. 팔링카(전통주) 시음. 동유럽 중 가성비 최고.",en:"Must visit Szechenyi Bath. Try Palinka. Best value in Eastern Europe."} },
+  "HR": { flag:"🇭🇷", name:{ko:"크로아티아",en:"Croatia"}, region:"europe",
+    bestMonths:[5,6,7,8,9], season:{ko:"봄~초가을",en:"Spring to Early Autumn"},
+    weather:{ko:"5~9월 지중해성 기후로 맑고 더움. 두브로브니크·플리트비체 호수 최적.",en:"May-Sep Mediterranean climate. Best for Dubrovnik and Plitvice Lakes."},
+    tips:{ko:"두브로브니크 성벽은 오전 일찍. 아드리아해 섬 페리 예약 필수.",en:"Walk Dubrovnik walls early morning. Book Adriatic island ferries in advance."} },
+  "NO": { flag:"🇳🇴", name:{ko:"노르웨이",en:"Norway"}, region:"europe",
+    bestMonths:[6,7,8], season:{ko:"여름 (백야 시즌)",en:"Summer (Midnight Sun)"},
+    weather:{ko:"6~8월 백야로 하루 종일 밝음. 피요르드 크루즈, 하이킹 최적. 오로라는 10~3월.",en:"Jun-Aug midnight sun. Perfect for fjords. Northern lights Oct-Mar."},
+    tips:{ko:"물가 매우 비쌈. 플로이반(산악열차) 추천. 노르웨이패스로 비용 절감.",en:"Very expensive. Try Flåm Railway. Use Norway pass to save costs."} },
+  "IS": { flag:"🇮🇸", name:{ko:"아이슬란드",en:"Iceland"}, region:"europe",
+    bestMonths:[6,7,8], season:{ko:"여름",en:"Summer"},
+    weather:{ko:"6~8월 백야로 관광 최적. 오로라는 9~3월 필요. 날씨는 변덕스러움.",en:"Jun-Aug midnight sun, best for travel. Northern lights Sep-Mar."},
+    tips:{ko:"링로드(1번 국도) 일주 추천. 날씨 급변 대비. 온천(블루라군) 예약 필수.",en:"Drive Ring Road. Weather changes fast. Book Blue Lagoon in advance."} },
+  "IE": { flag:"🇮🇪", name:{ko:"아일랜드",en:"Ireland"}, region:"europe",
+    bestMonths:[5,6,7,8,9], season:{ko:"여름",en:"Summer"},
+    weather:{ko:"5~9월 가장 따뜻하고 밝음. 아일랜드는 언제나 비 올 수 있으니 우비 필수.",en:"May-Sep warmest and brightest. Bring rain gear year-round."},
+    tips:{ko:"모허 절벽 꼭 방문. 더블린 펍 문화 체험. 렌터카로 서해안 드라이브 추천.",en:"Must see Cliffs of Moher. Experience Dublin pub culture. Rent a car for west coast."} },
+  "TR": { flag:"🇹🇷", name:{ko:"터키",en:"Turkey"}, region:"europe",
+    bestMonths:[4,5,9,10], season:{ko:"봄·가을",en:"Spring & Autumn"},
+    weather:{ko:"4~5월, 9~10월 온화하고 관광 최적. 여름은 더움. 카파도키아는 봄·가을.",en:"Apr-May, Sep-Oct mild and perfect. Summer hot. Cappadocia best in spring/fall."},
+    tips:{ko:"카파도키아 열기구 탑승은 꼭. 그랜드바자르 흥정 문화. 터키리라 현금 필요.",en:"Hot air balloon in Cappadocia is a must. Bargain at Grand Bazaar."} },
+
+  // Americas
+  "US": { flag:"🇺🇸", name:{ko:"미국",en:"United States"}, region:"americas",
+    bestMonths:[4,5,6,9,10], season:{ko:"봄·가을",en:"Spring & Autumn"},
+    weather:{ko:"지역별 차이 큼. 봄·가을이 전반적으로 쾌적. 서부(캘리포니아)는 연중 온화.",en:"Varies widely by region. Spring and fall generally pleasant nationwide."},
+    tips:{ko:"지역 크기 방대하므로 목적지 집중. 팁 문화 필수(18~25%). 대중교통 제한적.",en:"Focus on specific regions. Tipping 18-25% expected. Limited public transit."} },
+  "CA": { flag:"🇨🇦", name:{ko:"캐나다",en:"Canada"}, region:"americas",
+    bestMonths:[6,7,8,9], season:{ko:"여름",en:"Summer"},
+    weather:{ko:"6~9월 온화하고 야외 활동 최적. 10~5월 혹독한 겨울. 밴쿠버는 비교적 온난.",en:"Jun-Sep mild and great outdoors. Oct-May harsh winter. Vancouver milder."},
+    tips:{ko:"나이아가라 폭포, 밴프 국립공원 필수. 단풍은 9~10월 최절정.",en:"Must see Niagara Falls and Banff. Fall foliage peaks Sep-Oct."} },
+  "MX": { flag:"🇲🇽", name:{ko:"멕시코",en:"Mexico"}, region:"americas",
+    bestMonths:[11,12,1,2,3,4], season:{ko:"건기·겨울",en:"Dry Season / Winter"},
+    weather:{ko:"11~4월 건기로 맑음. 칸쿤·카리브해는 5~10월 허리케인 주의.",en:"Nov-Apr dry season. Caribbean coast (Cancun) has hurricane risk May-Oct."},
+    tips:{ko:"멕시코시티 고지대로 고산병 주의. 타코·토르타 길거리 음식. 테킬라 증류소 투어.",en:"Mexico City altitude can cause AMS. Try street tacos. Visit tequila distillery."} },
+  "CU": { flag:"🇨🇺", name:{ko:"쿠바",en:"Cuba"}, region:"americas",
+    bestMonths:[11,12,1,2,3,4], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"11~4월 건기, 온화하고 맑음. 5~10월 우기·허리케인 시즌.",en:"Nov-Apr dry season, mild and sunny. May-Oct rainy and hurricane risk."},
+    tips:{ko:"인터넷 매우 제한적. 달러보다 유로 지참 유리. 올드하바나 클래식카 투어 추천.",en:"Internet very limited. Bring euros over dollars. Classic car tour in Old Havana."} },
+  "PE": { flag:"🇵🇪", name:{ko:"페루",en:"Peru"}, region:"americas",
+    bestMonths:[5,6,7,8,9], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"5~9월 마추픽추 건기로 맑고 트레킹 최적. 10~4월 우기, 비 많음.",en:"May-Sep dry season, best for Machu Picchu trekking. Oct-Apr rainy."},
+    tips:{ko:"마추픽추 입장권 수개월 전 예약 필수. 쿠스코 고도 적응 필요. 코카차 마시기.",en:"Book Machu Picchu tickets months ahead. Acclimatize in Cusco. Try coca tea."} },
+  "BR": { flag:"🇧🇷", name:{ko:"브라질",en:"Brazil"}, region:"americas",
+    bestMonths:[6,7,8,9], season:{ko:"건기",en:"Dry Season (Rio & São Paulo)"},
+    weather:{ko:"리우는 6~9월 건기로 쾌적. 2월 카니발. 아마존은 6~11월이 강수 적음.",en:"Rio dry season Jun-Sep. Carnival in February. Amazon: Jun-Nov less rain."},
+    tips:{ko:"카니발(2월) 경험하고 싶다면 수개월 전 예약. 안전 주의. 포르투갈어.",en:"Carnival (Feb) book months ahead. Be safety-conscious. Portuguese language."} },
+  "AR": { flag:"🇦🇷", name:{ko:"아르헨티나",en:"Argentina"}, region:"americas",
+    bestMonths:[11,12,1,2,3], season:{ko:"남반구 여름",en:"Southern Hemisphere Summer"},
+    weather:{ko:"11~3월 남반구 여름으로 파타고니아·이과수 방문 적기. 부에노스아이레스는 봄·가을(4~5월, 9~10월)도 좋음.",en:"Nov-Mar summer is best for Patagonia and Iguazú. Buenos Aires great spring/fall too."},
+    tips:{ko:"탱고 공연 관람. 아사도(바비큐) 필수 경험. 페소 환율 변동 주의.",en:"Watch tango show. Try asado. Watch out for peso exchange rate."} },
+  "CO": { flag:"🇨🇴", name:{ko:"콜롬비아",en:"Colombia"}, region:"americas",
+    bestMonths:[12,1,2,6,7,8], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"12~2월, 6~8월이 건기. 메데진·카르타헤나 방문 최적.",en:"Dec-Feb and Jun-Aug dry season. Best for Medellín and Cartagena."},
+    tips:{ko:"카르타헤나 구시가지 성벽 투어. 커피 농장 방문. 안전 상황 사전 확인.",en:"Cartagena walled city tour. Visit coffee farms. Check safety situation beforehand."} },
+
+  // Oceania
+  "AU": { flag:"🇦🇺", name:{ko:"호주",en:"Australia"}, region:"oceania",
+    bestMonths:[9,10,11,3,4], season:{ko:"봄·가을 (남반구)",en:"Spring & Autumn"},
+    weather:{ko:"남반구라 9~11월 봄, 3~4월 가을이 온화. 북부(케언즈)는 건기 5~10월.",en:"Spring Sep-Nov, autumn Mar-Apr mild. Tropical north dry season May-Oct."},
+    tips:{ko:"그레이트배리어리프는 스노클링 필수. 자외선 매우 강함. 렌터카 필수 지역 많음.",en:"Great Barrier Reef snorkeling is a must. Strong UV. Many areas need a car."} },
+  "NZ": { flag:"🇳🇿", name:{ko:"뉴질랜드",en:"New Zealand"}, region:"oceania",
+    bestMonths:[12,1,2,3], season:{ko:"남반구 여름",en:"Southern Hemisphere Summer"},
+    weather:{ko:"12~3월 여름, 따뜻하고 야외 활동 최적. 6~8월은 스키 시즌.",en:"Dec-Mar summer, warm and great for outdoors. Jun-Aug ski season."},
+    tips:{ko:"밀포드사운드 투어 필수. 반지의 제왕 촬영지. 렌터카 캠퍼밴 여행 인기.",en:"Milford Sound tour essential. Lord of the Rings filming locations. Campervan popular."} },
+  "FJ": { flag:"🇫🇯", name:{ko:"피지",en:"Fiji"}, region:"oceania",
+    bestMonths:[5,6,7,8,9,10], season:{ko:"건기",en:"Dry Season"},
+    weather:{ko:"5~10월 건기, 맑고 덜 습함. 11~4월 우기, 사이클론 주의.",en:"Dry season May-Oct, clear and less humid. Wet season Nov-Apr, cyclone risk."},
+    tips:{ko:"리조트 예약 필수. 다이빙·스노클링 최고 명소. 카바 의식 체험.",en:"Resort booking essential. World-class diving. Experience kava ceremony."} },
+
+  // Middle East & Africa
+  "AE": { flag:"🇦🇪", name:{ko:"UAE",en:"UAE"}, region:"midafrica",
+    bestMonths:[10,11,12,1,2,3,4], season:{ko:"겨울",en:"Winter"},
+    weather:{ko:"10~4월 선선하고 야외 활동 가능. 5~9월은 극심한 더위(45°C+).",en:"Oct-Apr cool enough for outdoor activities. May-Sep extreme heat (45°C+)."},
+    tips:{ko:"라마단 기간 음식·음료 공공장소 자제. 사막 사파리 투어 필수. 과소비 주의.",en:"Respect Ramadan. Desert safari is a must. Mind the budget in luxury setting."} },
+  "JO": { flag:"🇯🇴", name:{ko:"요르단",en:"Jordan"}, region:"midafrica",
+    bestMonths:[3,4,5,9,10,11], season:{ko:"봄·가을",en:"Spring & Autumn"},
+    weather:{ko:"3~5월, 9~11월 온화하고 쾌적. 여름은 매우 더움. 와디럼 사막 방문 최적.",en:"Mar-May and Sep-Nov mild. Very hot summer. Best for Wadi Rum and Petra."},
+    tips:{ko:"페트라 이틀 이상 확보. 와디럼 캠핑 추천. 요르단패스로 비용 절감.",en:"Spend 2+ days in Petra. Camp in Wadi Rum. Jordan Pass saves money."} },
+  "MA": { flag:"🇲🇦", name:{ko:"모로코",en:"Morocco"}, region:"midafrica",
+    bestMonths:[3,4,5,9,10,11], season:{ko:"봄·가을",en:"Spring & Autumn"},
+    weather:{ko:"3~5월, 9~11월 온화하고 사막 투어 최적. 여름 내륙은 40°C 이상.",en:"Mar-May and Sep-Nov mild, best for Sahara tours. Summer inland 40°C+."},
+    tips:{ko:"마라케시 제마엘프나 광장 저녁 필수. 사하라 사막 캠핑. 흥정 문화.",en:"Marrakech Djemaa el-Fna evening essential. Sahara camping. Bargain everywhere."} },
+  "EG": { flag:"🇪🇬", name:{ko:"이집트",en:"Egypt"}, region:"midafrica",
+    bestMonths:[10,11,12,1,2,3], season:{ko:"겨울·봄",en:"Winter & Spring"},
+    weather:{ko:"10~3월 선선하고 피라미드·룩소르 관광 최적. 4~9월 극심한 더위.",en:"Oct-Mar cool, best for pyramids and Luxor. Apr-Sep extreme heat."},
+    tips:{ko:"피라미드 내부 입장 별도 티켓. 룩소르 열기구 새벽 탑승. 흥정은 기본.",en:"Pyramid interior needs separate ticket. Balloon ride at dawn in Luxor."} },
+  "KE": { flag:"🇰🇪", name:{ko:"케냐",en:"Kenya"}, region:"midafrica",
+    bestMonths:[1,2,6,7,8,9,10], season:{ko:"건기 (사파리 최적)",en:"Dry Season (Best Safari)"},
+    weather:{ko:"6~10월 건기, 초원에 동물 밀집. 1~2월도 건기. 7~8월 마사이마라 누 이동.",en:"Jun-Oct dry, wildlife concentrated. Jan-Feb also dry. Jul-Aug wildebeest migration."},
+    tips:{ko:"마사이마라 누의 대이동 7~8월. 나이로비 치안 주의. 사파리 패키지 예약 필수.",en:"Wildebeest migration Jul-Aug. Be cautious in Nairobi. Book safari package."} },
+  "ZA": { flag:"🇿🇦", name:{ko:"남아프리카공화국",en:"South Africa"}, region:"midafrica",
+    bestMonths:[10,11,12,1,2,3,4], season:{ko:"남반구 여름",en:"Southern Hemisphere Summer"},
+    weather:{ko:"10~4월 여름, 케이프타운 건조하고 맑음. 크루거 사파리는 건기(5~9월).",en:"Oct-Apr summer, Cape Town dry. Kruger safari best in dry season May-Sep."},
+    tips:{ko:"케이프타운 테이블마운틴 로프웨이 예약. 와인루트 추천. 치안 주의.",en:"Book Table Mountain cableway. Explore wine route. Be mindful of safety."} },
+};
+
+const EXCHANGE_RATES = {
+  "JP": { currency:"JPY", symbol:"¥", rate:9.2,    label:{ko:"일본 엔",en:"Japanese Yen"} },
+  "TH": { currency:"THB", symbol:"฿", rate:40.0,   label:{ko:"태국 바트",en:"Thai Baht"} },
+  "VN": { currency:"VND", symbol:"₫", rate:0.055,  label:{ko:"베트남 동",en:"Vietnamese Dong"} },
+  "TW": { currency:"TWD", symbol:"NT$", rate:43.0, label:{ko:"대만 달러",en:"Taiwan Dollar"} },
+  "HK": { currency:"HKD", symbol:"HK$", rate:175,  label:{ko:"홍콩 달러",en:"Hong Kong Dollar"} },
+  "SG": { currency:"SGD", symbol:"S$", rate:1020,  label:{ko:"싱가포르 달러",en:"Singapore Dollar"} },
+  "ID": { currency:"IDR", symbol:"Rp", rate:0.085, label:{ko:"인도네시아 루피아",en:"Indonesian Rupiah"} },
+  "PH": { currency:"PHP", symbol:"₱", rate:24.0,   label:{ko:"필리핀 페소",en:"Philippine Peso"} },
+  "IN": { currency:"INR", symbol:"₹", rate:16.2,   label:{ko:"인도 루피",en:"Indian Rupee"} },
+  "NP": { currency:"NPR", symbol:"Rs", rate:10.1,  label:{ko:"네팔 루피",en:"Nepalese Rupee"} },
+  "KH": { currency:"USD", symbol:"$", rate:1380,   label:{ko:"미국 달러",en:"US Dollar"} },
+  "MM": { currency:"MMK", symbol:"K", rate:0.92,   label:{ko:"미얀마 짯",en:"Myanmar Kyat"} },
+  "MY": { currency:"MYR", symbol:"RM", rate:320,   label:{ko:"말레이시아 링깃",en:"Malaysian Ringgit"} },
+  "MV": { currency:"MVR", symbol:"Rf", rate:90,    label:{ko:"몰디브 루피야",en:"Maldivian Rufiyaa"} },
+  "LA": { currency:"LAK", symbol:"₭", rate:0.065,  label:{ko:"라오스 킵",en:"Lao Kip"} },
+  "CN": { currency:"CNY", symbol:"¥", rate:190,    label:{ko:"중국 위안",en:"Chinese Yuan"} },
+  "FR": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "IT": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "ES": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "GR": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "PT": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "GB": { currency:"GBP", symbol:"£", rate:1820,   label:{ko:"영국 파운드",en:"British Pound"} },
+  "DE": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "NL": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "CZ": { currency:"CZK", symbol:"Kč", rate:63,    label:{ko:"체코 코루나",en:"Czech Koruna"} },
+  "AT": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "CH": { currency:"CHF", symbol:"Fr", rate:1680,  label:{ko:"스위스 프랑",en:"Swiss Franc"} },
+  "HU": { currency:"HUF", symbol:"Ft", rate:3.7,   label:{ko:"헝가리 포린트",en:"Hungarian Forint"} },
+  "HR": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "NO": { currency:"NOK", symbol:"kr", rate:125,   label:{ko:"노르웨이 크로네",en:"Norwegian Krone"} },
+  "IS": { currency:"ISK", symbol:"kr", rate:10.2,  label:{ko:"아이슬란드 크로나",en:"Icelandic Krona"} },
+  "IE": { currency:"EUR", symbol:"€", rate:1530,   label:{ko:"유로",en:"Euro"} },
+  "TR": { currency:"TRY", symbol:"₺", rate:38,     label:{ko:"터키 리라",en:"Turkish Lira"} },
+  "US": { currency:"USD", symbol:"$", rate:1380,   label:{ko:"미국 달러",en:"US Dollar"} },
+  "CA": { currency:"CAD", symbol:"C$", rate:1010,  label:{ko:"캐나다 달러",en:"Canadian Dollar"} },
+  "MX": { currency:"MXN", symbol:"$", rate:70,     label:{ko:"멕시코 페소",en:"Mexican Peso"} },
+  "CU": { currency:"CUP", symbol:"$", rate:58,     label:{ko:"쿠바 페소",en:"Cuban Peso"} },
+  "PE": { currency:"PEN", symbol:"S/", rate:380,   label:{ko:"페루 솔",en:"Peruvian Sol"} },
+  "BR": { currency:"BRL", symbol:"R$", rate:265,   label:{ko:"브라질 헤알",en:"Brazilian Real"} },
+  "AR": { currency:"ARS", symbol:"$", rate:1.5,    label:{ko:"아르헨티나 페소",en:"Argentine Peso"} },
+  "CO": { currency:"COP", symbol:"$", rate:0.34,   label:{ko:"콜롬비아 페소",en:"Colombian Peso"} },
+  "AU": { currency:"AUD", symbol:"A$", rate:880,   label:{ko:"호주 달러",en:"Australian Dollar"} },
+  "NZ": { currency:"NZD", symbol:"NZ$", rate:820,  label:{ko:"뉴질랜드 달러",en:"New Zealand Dollar"} },
+  "FJ": { currency:"FJD", symbol:"FJ$", rate:620,  label:{ko:"피지 달러",en:"Fijian Dollar"} },
+  "AE": { currency:"AED", symbol:"د.إ", rate:376,  label:{ko:"UAE 디르함",en:"UAE Dirham"} },
+  "JO": { currency:"JOD", symbol:"JD", rate:1950,  label:{ko:"요르단 디나르",en:"Jordanian Dinar"} },
+  "MA": { currency:"MAD", symbol:"د.م", rate:142,  label:{ko:"모로코 디르함",en:"Moroccan Dirham"} },
+  "EG": { currency:"EGP", symbol:"£", rate:29,     label:{ko:"이집트 파운드",en:"Egyptian Pound"} },
+  "KE": { currency:"KES", symbol:"Ksh", rate:10.7, label:{ko:"케냐 실링",en:"Kenyan Shilling"} },
+  "ZA": { currency:"ZAR", symbol:"R", rate:76,     label:{ko:"남아공 랜드",en:"South African Rand"} },
+};
+
+// ── All world countries (name + flag) for non-TRAVEL_DATA countries ──
+const WORLD_COUNTRIES = {
+  "AF":{flag:"🇦🇫",name:{ko:"아프가니스탄",en:"Afghanistan"},region:"midafrica"},
+  "AL":{flag:"🇦🇱",name:{ko:"알바니아",en:"Albania"},region:"europe"},
+  "DZ":{flag:"🇩🇿",name:{ko:"알제리",en:"Algeria"},region:"midafrica"},
+  "AD":{flag:"🇦🇩",name:{ko:"안도라",en:"Andorra"},region:"europe"},
+  "AO":{flag:"🇦🇴",name:{ko:"앙골라",en:"Angola"},region:"midafrica"},
+  "AG":{flag:"🇦🇬",name:{ko:"앤티가 바부다",en:"Antigua and Barbuda"},region:"americas"},
+  "AM":{flag:"🇦🇲",name:{ko:"아르메니아",en:"Armenia"},region:"europe"},
+  "AZ":{flag:"🇦🇿",name:{ko:"아제르바이잔",en:"Azerbaijan"},region:"europe"},
+  "BS":{flag:"🇧🇸",name:{ko:"바하마",en:"Bahamas"},region:"americas"},
+  "BH":{flag:"🇧🇭",name:{ko:"바레인",en:"Bahrain"},region:"midafrica"},
+  "BD":{flag:"🇧🇩",name:{ko:"방글라데시",en:"Bangladesh"},region:"asia"},
+  "BB":{flag:"🇧🇧",name:{ko:"바베이도스",en:"Barbados"},region:"americas"},
+  "BY":{flag:"🇧🇾",name:{ko:"벨라루스",en:"Belarus"},region:"europe"},
+  "BE":{flag:"🇧🇪",name:{ko:"벨기에",en:"Belgium"},region:"europe"},
+  "BZ":{flag:"🇧🇿",name:{ko:"벨리즈",en:"Belize"},region:"americas"},
+  "BJ":{flag:"🇧🇯",name:{ko:"베냉",en:"Benin"},region:"midafrica"},
+  "BT":{flag:"🇧🇹",name:{ko:"부탄",en:"Bhutan"},region:"asia"},
+  "BA":{flag:"🇧🇦",name:{ko:"보스니아 헤르체고비나",en:"Bosnia and Herzegovina"},region:"europe"},
+  "BW":{flag:"🇧🇼",name:{ko:"보츠와나",en:"Botswana"},region:"midafrica"},
+  "BN":{flag:"🇧🇳",name:{ko:"브루나이",en:"Brunei"},region:"asia"},
+  "BF":{flag:"🇧🇫",name:{ko:"부르키나파소",en:"Burkina Faso"},region:"midafrica"},
+  "BI":{flag:"🇧🇮",name:{ko:"부룬디",en:"Burundi"},region:"midafrica"},
+  "CV":{flag:"🇨🇻",name:{ko:"카보베르데",en:"Cape Verde"},region:"midafrica"},
+  "CF":{flag:"🇨🇫",name:{ko:"중앙아프리카공화국",en:"Central African Republic"},region:"midafrica"},
+  "TD":{flag:"🇹🇩",name:{ko:"차드",en:"Chad"},region:"midafrica"},
+  "CL":{flag:"🇨🇱",name:{ko:"칠레",en:"Chile"},region:"americas"},
+  "KM":{flag:"🇰🇲",name:{ko:"코모로",en:"Comoros"},region:"midafrica"},
+  "CG":{flag:"🇨🇬",name:{ko:"콩고 공화국",en:"Republic of the Congo"},region:"midafrica"},
+  "CD":{flag:"🇨🇩",name:{ko:"콩고 민주공화국",en:"DR Congo"},region:"midafrica"},
+  "CR":{flag:"🇨🇷",name:{ko:"코스타리카",en:"Costa Rica"},region:"americas"},
+  "CI":{flag:"🇨🇮",name:{ko:"코트디부아르",en:"Côte d'Ivoire"},region:"midafrica"},
+  "CY":{flag:"🇨🇾",name:{ko:"키프로스",en:"Cyprus"},region:"europe"},
+  "CZ":{flag:"🇨🇿",name:{ko:"체코",en:"Czech Republic"},region:"europe"},
+  "DK":{flag:"🇩🇰",name:{ko:"덴마크",en:"Denmark"},region:"europe"},
+  "DJ":{flag:"🇩🇯",name:{ko:"지부티",en:"Djibouti"},region:"midafrica"},
+  "DO":{flag:"🇩🇴",name:{ko:"도미니카공화국",en:"Dominican Republic"},region:"americas"},
+  "EC":{flag:"🇪🇨",name:{ko:"에콰도르",en:"Ecuador"},region:"americas"},
+  "SV":{flag:"🇸🇻",name:{ko:"엘살바도르",en:"El Salvador"},region:"americas"},
+  "GQ":{flag:"🇬🇶",name:{ko:"적도 기니",en:"Equatorial Guinea"},region:"midafrica"},
+  "ER":{flag:"🇪🇷",name:{ko:"에리트레아",en:"Eritrea"},region:"midafrica"},
+  "EE":{flag:"🇪🇪",name:{ko:"에스토니아",en:"Estonia"},region:"europe"},
+  "ET":{flag:"🇪🇹",name:{ko:"에티오피아",en:"Ethiopia"},region:"midafrica"},
+  "FI":{flag:"🇫🇮",name:{ko:"핀란드",en:"Finland"},region:"europe"},
+  "GA":{flag:"🇬🇦",name:{ko:"가봉",en:"Gabon"},region:"midafrica"},
+  "GM":{flag:"🇬🇲",name:{ko:"감비아",en:"Gambia"},region:"midafrica"},
+  "GE":{flag:"🇬🇪",name:{ko:"조지아",en:"Georgia"},region:"europe"},
+  "GH":{flag:"🇬🇭",name:{ko:"가나",en:"Ghana"},region:"midafrica"},
+  "GT":{flag:"🇬🇹",name:{ko:"과테말라",en:"Guatemala"},region:"americas"},
+  "GN":{flag:"🇬🇳",name:{ko:"기니",en:"Guinea"},region:"midafrica"},
+  "GW":{flag:"🇬🇼",name:{ko:"기니비사우",en:"Guinea-Bissau"},region:"midafrica"},
+  "GY":{flag:"🇬🇾",name:{ko:"가이아나",en:"Guyana"},region:"americas"},
+  "HT":{flag:"🇭🇹",name:{ko:"아이티",en:"Haiti"},region:"americas"},
+  "HN":{flag:"🇭🇳",name:{ko:"온두라스",en:"Honduras"},region:"americas"},
+  "IR":{flag:"🇮🇷",name:{ko:"이란",en:"Iran"},region:"midafrica"},
+  "IQ":{flag:"🇮🇶",name:{ko:"이라크",en:"Iraq"},region:"midafrica"},
+  "IL":{flag:"🇮🇱",name:{ko:"이스라엘",en:"Israel"},region:"midafrica"},
+  "JM":{flag:"🇯🇲",name:{ko:"자메이카",en:"Jamaica"},region:"americas"},
+  "KZ":{flag:"🇰🇿",name:{ko:"카자흐스탄",en:"Kazakhstan"},region:"asia"},
+  "KI":{flag:"🇰🇮",name:{ko:"키리바시",en:"Kiribati"},region:"oceania"},
+  "KP":{flag:"🇰🇵",name:{ko:"북한",en:"North Korea"},region:"asia"},
+  "KR":{flag:"🇰🇷",name:{ko:"대한민국",en:"South Korea"},region:"asia"},
+  "KW":{flag:"🇰🇼",name:{ko:"쿠웨이트",en:"Kuwait"},region:"midafrica"},
+  "KG":{flag:"🇰🇬",name:{ko:"키르기스스탄",en:"Kyrgyzstan"},region:"asia"},
+  "LB":{flag:"🇱🇧",name:{ko:"레바논",en:"Lebanon"},region:"midafrica"},
+  "LS":{flag:"🇱🇸",name:{ko:"레소토",en:"Lesotho"},region:"midafrica"},
+  "LR":{flag:"🇱🇷",name:{ko:"라이베리아",en:"Liberia"},region:"midafrica"},
+  "LY":{flag:"🇱🇾",name:{ko:"리비아",en:"Libya"},region:"midafrica"},
+  "LI":{flag:"🇱🇮",name:{ko:"리히텐슈타인",en:"Liechtenstein"},region:"europe"},
+  "LT":{flag:"🇱🇹",name:{ko:"리투아니아",en:"Lithuania"},region:"europe"},
+  "LU":{flag:"🇱🇺",name:{ko:"룩셈부르크",en:"Luxembourg"},region:"europe"},
+  "MG":{flag:"🇲🇬",name:{ko:"마다가스카르",en:"Madagascar"},region:"midafrica"},
+  "MW":{flag:"🇲🇼",name:{ko:"말라위",en:"Malawi"},region:"midafrica"},
+  "ML":{flag:"🇲🇱",name:{ko:"말리",en:"Mali"},region:"midafrica"},
+  "MT":{flag:"🇲🇹",name:{ko:"몰타",en:"Malta"},region:"europe"},
+  "MH":{flag:"🇲🇭",name:{ko:"마샬 제도",en:"Marshall Islands"},region:"oceania"},
+  "MR":{flag:"🇲🇷",name:{ko:"모리타니",en:"Mauritania"},region:"midafrica"},
+  "MU":{flag:"🇲🇺",name:{ko:"모리셔스",en:"Mauritius"},region:"midafrica"},
+  "FM":{flag:"🇫🇲",name:{ko:"미크로네시아",en:"Micronesia"},region:"oceania"},
+  "MD":{flag:"🇲🇩",name:{ko:"몰도바",en:"Moldova"},region:"europe"},
+  "MC":{flag:"🇲🇨",name:{ko:"모나코",en:"Monaco"},region:"europe"},
+  "MN":{flag:"🇲🇳",name:{ko:"몽골",en:"Mongolia"},region:"asia"},
+  "ME":{flag:"🇲🇪",name:{ko:"몬테네그로",en:"Montenegro"},region:"europe"},
+  "MZ":{flag:"🇲🇿",name:{ko:"모잠비크",en:"Mozambique"},region:"midafrica"},
+  "NA":{flag:"🇳🇦",name:{ko:"나미비아",en:"Namibia"},region:"midafrica"},
+  "NR":{flag:"🇳🇷",name:{ko:"나우루",en:"Nauru"},region:"oceania"},
+  "NI":{flag:"🇳🇮",name:{ko:"니카라과",en:"Nicaragua"},region:"americas"},
+  "NE":{flag:"🇳🇪",name:{ko:"니제르",en:"Niger"},region:"midafrica"},
+  "NG":{flag:"🇳🇬",name:{ko:"나이지리아",en:"Nigeria"},region:"midafrica"},
+  "MK":{flag:"🇲🇰",name:{ko:"북마케도니아",en:"North Macedonia"},region:"europe"},
+  "OM":{flag:"🇴🇲",name:{ko:"오만",en:"Oman"},region:"midafrica"},
+  "PK":{flag:"🇵🇰",name:{ko:"파키스탄",en:"Pakistan"},region:"asia"},
+  "PW":{flag:"🇵🇼",name:{ko:"팔라우",en:"Palau"},region:"oceania"},
+  "PA":{flag:"🇵🇦",name:{ko:"파나마",en:"Panama"},region:"americas"},
+  "PG":{flag:"🇵🇬",name:{ko:"파푸아뉴기니",en:"Papua New Guinea"},region:"oceania"},
+  "PY":{flag:"🇵🇾",name:{ko:"파라과이",en:"Paraguay"},region:"americas"},
+  "PL":{flag:"🇵🇱",name:{ko:"폴란드",en:"Poland"},region:"europe"},
+  "QA":{flag:"🇶🇦",name:{ko:"카타르",en:"Qatar"},region:"midafrica"},
+  "RO":{flag:"🇷🇴",name:{ko:"루마니아",en:"Romania"},region:"europe"},
+  "RU":{flag:"🇷🇺",name:{ko:"러시아",en:"Russia"},region:"europe"},
+  "RW":{flag:"🇷🇼",name:{ko:"르완다",en:"Rwanda"},region:"midafrica"},
+  "KN":{flag:"🇰🇳",name:{ko:"세인트키츠 네비스",en:"Saint Kitts and Nevis"},region:"americas"},
+  "LC":{flag:"🇱🇨",name:{ko:"세인트루시아",en:"Saint Lucia"},region:"americas"},
+  "VC":{flag:"🇻🇨",name:{ko:"세인트빈센트 그레나딘",en:"Saint Vincent and the Grenadines"},region:"americas"},
+  "WS":{flag:"🇼🇸",name:{ko:"사모아",en:"Samoa"},region:"oceania"},
+  "SM":{flag:"🇸🇲",name:{ko:"산마리노",en:"San Marino"},region:"europe"},
+  "ST":{flag:"🇸🇹",name:{ko:"상투메 프린시페",en:"São Tomé and Príncipe"},region:"midafrica"},
+  "SA":{flag:"🇸🇦",name:{ko:"사우디아라비아",en:"Saudi Arabia"},region:"midafrica"},
+  "SN":{flag:"🇸🇳",name:{ko:"세네갈",en:"Senegal"},region:"midafrica"},
+  "RS":{flag:"🇷🇸",name:{ko:"세르비아",en:"Serbia"},region:"europe"},
+  "SL":{flag:"🇸🇱",name:{ko:"시에라리온",en:"Sierra Leone"},region:"midafrica"},
+  "SK":{flag:"🇸🇰",name:{ko:"슬로바키아",en:"Slovakia"},region:"europe"},
+  "SI":{flag:"🇸🇮",name:{ko:"슬로베니아",en:"Slovenia"},region:"europe"},
+  "SB":{flag:"🇸🇧",name:{ko:"솔로몬 제도",en:"Solomon Islands"},region:"oceania"},
+  "SO":{flag:"🇸🇴",name:{ko:"소말리아",en:"Somalia"},region:"midafrica"},
+  "SS":{flag:"🇸🇸",name:{ko:"남수단",en:"South Sudan"},region:"midafrica"},
+  "LK":{flag:"🇱🇰",name:{ko:"스리랑카",en:"Sri Lanka"},region:"asia"},
+  "SD":{flag:"🇸🇩",name:{ko:"수단",en:"Sudan"},region:"midafrica"},
+  "SR":{flag:"🇸🇷",name:{ko:"수리남",en:"Suriname"},region:"americas"},
+  "SZ":{flag:"🇸🇿",name:{ko:"에스와티니",en:"Eswatini"},region:"midafrica"},
+  "SE":{flag:"🇸🇪",name:{ko:"스웨덴",en:"Sweden"},region:"europe"},
+  "SY":{flag:"🇸🇾",name:{ko:"시리아",en:"Syria"},region:"midafrica"},
+  "TJ":{flag:"🇹🇯",name:{ko:"타지키스탄",en:"Tajikistan"},region:"asia"},
+  "TZ":{flag:"🇹🇿",name:{ko:"탄자니아",en:"Tanzania"},region:"midafrica"},
+  "TL":{flag:"🇹🇱",name:{ko:"동티모르",en:"Timor-Leste"},region:"asia"},
+  "TG":{flag:"🇹🇬",name:{ko:"토고",en:"Togo"},region:"midafrica"},
+  "TO":{flag:"🇹🇴",name:{ko:"통가",en:"Tonga"},region:"oceania"},
+  "TT":{flag:"🇹🇹",name:{ko:"트리니다드 토바고",en:"Trinidad and Tobago"},region:"americas"},
+  "TN":{flag:"🇹🇳",name:{ko:"튀니지",en:"Tunisia"},region:"midafrica"},
+  "TM":{flag:"🇹🇲",name:{ko:"투르크메니스탄",en:"Turkmenistan"},region:"asia"},
+  "TV":{flag:"🇹🇻",name:{ko:"투발루",en:"Tuvalu"},region:"oceania"},
+  "UG":{flag:"🇺🇬",name:{ko:"우간다",en:"Uganda"},region:"midafrica"},
+  "UA":{flag:"🇺🇦",name:{ko:"우크라이나",en:"Ukraine"},region:"europe"},
+  "UY":{flag:"🇺🇾",name:{ko:"우루과이",en:"Uruguay"},region:"americas"},
+  "UZ":{flag:"🇺🇿",name:{ko:"우즈베키스탄",en:"Uzbekistan"},region:"asia"},
+  "VU":{flag:"🇻🇺",name:{ko:"바누아투",en:"Vanuatu"},region:"oceania"},
+  "YE":{flag:"🇾🇪",name:{ko:"예멘",en:"Yemen"},region:"midafrica"},
+  "ZM":{flag:"🇿🇲",name:{ko:"잠비아",en:"Zambia"},region:"midafrica"},
+  "ZW":{flag:"🇿🇼",name:{ko:"짐바브웨",en:"Zimbabwe"},region:"midafrica"},
+  // Countries with globe polygons but previously missing from both databases
+  "BG":{flag:"🇧🇬",name:{ko:"불가리아",en:"Bulgaria"},region:"europe"},
+  "BO":{flag:"🇧🇴",name:{ko:"볼리비아",en:"Bolivia"},region:"americas"},
+  "CM":{flag:"🇨🇲",name:{ko:"카메룬",en:"Cameroon"},region:"midafrica"},
+  "LV":{flag:"🇱🇻",name:{ko:"라트비아",en:"Latvia"},region:"europe"},
+  "VE":{flag:"🇻🇪",name:{ko:"베네수엘라",en:"Venezuela"},region:"americas"},
+};
+
+// Helper: get country info from either TRAVEL_DATA or WORLD_COUNTRIES
+function getCountryInfo(iso) {
+  if (TRAVEL_DATA[iso]) return TRAVEL_DATA[iso];
+  if (WORLD_COUNTRIES[iso]) return WORLD_COUNTRIES[iso];
+  return null;
+}
+
+const MONTH_NAMES = {
+  ko: ["1월","2월","3월","4월","5월","6월","7월","8월","9월","10월","11월","12월"],
+  en: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+};
+
+const REGION_INFO = {
+  asia:     { ko:"아시아",       en:"Asia",                  badge:"badge-asia" },
+  europe:   { ko:"유럽",         en:"Europe",                badge:"badge-europe" },
+  americas: { ko:"아메리카",     en:"Americas",              badge:"badge-americas" },
+  oceania:  { ko:"오세아니아",   en:"Oceania",               badge:"badge-oceania" },
+  midafrica:{ ko:"중동·아프리카",en:"Middle East & Africa",  badge:"badge-midafrica" },
+};
+
+// ISO A2 → our key mapping (globe.gl uses ISO_A2 property)
+const ISO_MAP = {};
+Object.keys(TRAVEL_DATA).forEach(k => { ISO_MAP[k] = k; });
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let lang = localStorage.getItem('wtp_lang') || 'ko';
+let visitedCountries = new Set(JSON.parse(localStorage.getItem('wtp_visited') || '[]'));
+let currentCountry = null;
+let hoveredIso = null;
+let globe = null;
+let countriesGeoData = null;
+let visitedDropdownOpen = false;
+let globeAutoRotate = true;
+let savedPointOfView = null; // camera state before panel zoom-in
+let rotateResumeTimer = null; // timer to resume auto-rotate after drag ends
+
+function closeOnboarding() {
+  const overlay = document.getElementById('onboarding-overlay');
+  overlay.classList.add('hiding');
+  setTimeout(() => overlay.remove(), 450);
+}
+
+// ═══════════════════════════════════════════════
+// STARS ANIMATION
+// ═══════════════════════════════════════════════
+(function initStars() {
+  const canvas = document.getElementById('stars-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, stars = [];
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function createStars(n) {
+    stars = [];
+    for (let i = 0; i < n; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.5 + 0.2,
+        alpha: Math.random(),
+        dAlpha: (Math.random() * 0.008 + 0.002) * (Math.random() > 0.5 ? 1 : -1),
+        speed: Math.random() * 0.03
+      });
+    }
+  }
+
+  function drawNebula() {
+    const grad1 = ctx.createRadialGradient(W*0.3,H*0.2,0,W*0.3,H*0.2,W*0.4);
+    grad1.addColorStop(0,'rgba(80,0,120,0.06)');
+    grad1.addColorStop(1,'transparent');
+    ctx.fillStyle = grad1; ctx.fillRect(0,0,W,H);
+    const grad2 = ctx.createRadialGradient(W*0.8,H*0.7,0,W*0.8,H*0.7,W*0.35);
+    grad2.addColorStop(0,'rgba(40,0,100,0.05)');
+    grad2.addColorStop(1,'transparent');
+    ctx.fillStyle = grad2; ctx.fillRect(0,0,W,H);
+  }
+
+  function animate() {
+    ctx.clearRect(0,0,W,H);
+    drawNebula();
+    stars.forEach(s => {
+      s.alpha += s.dAlpha;
+      if (s.alpha <= 0 || s.alpha >= 1) s.dAlpha *= -1;
+      s.alpha = Math.max(0, Math.min(1, s.alpha));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(255,255,255,${s.alpha})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(animate);
+  }
+
+  resize();
+  createStars(300);
+  animate();
+  window.addEventListener('resize', () => { resize(); createStars(300); });
+})();
+
+// ═══════════════════════════════════════════════
+// GLOBE INIT
+// ═══════════════════════════════════════════════
+async function initGlobe() {
+  const res = await fetch('https://unpkg.com/world-atlas@2.0.2/countries-110m.json');
+  const worldData = await res.json();
+  countriesGeoData = topojson.feature(worldData, worldData.objects.countries);
+
+  // Complete ISO numeric → ISO A2 mapping
+  const NUM_TO_ISO = {
+    4:"AF",8:"AL",12:"DZ",20:"AD",24:"AO",28:"AG",32:"AR",36:"AU",40:"AT",31:"AZ",
+    44:"BS",48:"BH",50:"BD",52:"BB",56:"BE",84:"BZ",204:"BJ",64:"BT",68:"BO",70:"BA",
+    72:"BW",76:"BR",96:"BN",100:"BG",854:"BF",108:"BI",116:"KH",120:"CM",124:"CA",
+    132:"CV",140:"CF",144:"LK",152:"CL",156:"CN",170:"CO",174:"KM",178:"CG",180:"CD",
+    188:"CR",191:"HR",192:"CU",196:"CY",203:"CZ",208:"DK",262:"DJ",214:"DO",218:"EC",
+    818:"EG",222:"SV",226:"GQ",232:"ER",233:"EE",231:"ET",242:"FJ",246:"FI",250:"FR",
+    266:"GA",270:"GM",268:"GE",276:"DE",288:"GH",300:"GR",320:"GT",324:"GN",624:"GW",
+    328:"GY",332:"HT",340:"HN",348:"HU",356:"IN",360:"ID",364:"IR",368:"IQ",372:"IE",
+    376:"IL",380:"IT",388:"JM",392:"JP",400:"JO",398:"KZ",404:"KE",296:"KI",408:"KP",
+    410:"KR",414:"KW",417:"KG",418:"LA",422:"LB",426:"LS",430:"LR",434:"LY",438:"LI",
+    440:"LT",442:"LU",450:"MG",454:"MW",458:"MY",462:"MV",466:"ML",470:"MT",584:"MH",
+    478:"MR",480:"MU",484:"MX",583:"FM",498:"MD",492:"MC",496:"MN",504:"MA",508:"MZ",
+    516:"NA",520:"NR",524:"NP",528:"NL",554:"NZ",558:"NI",562:"NE",566:"NG",578:"NO",
+    512:"OM",586:"PK",585:"PW",591:"PA",598:"PG",600:"PY",604:"PE",608:"PH",616:"PL",
+    620:"PT",634:"QA",642:"RO",643:"RU",646:"RW",659:"KN",662:"LC",670:"VC",882:"WS",
+    674:"SM",678:"ST",682:"SA",686:"SN",694:"SL",703:"SK",705:"SI",90:"SB",706:"SO",
+    710:"ZA",724:"ES",144:"LK",729:"SD",740:"SR",748:"SZ",752:"SE",756:"CH",760:"SY",
+    762:"TJ",764:"TH",626:"TL",768:"TG",776:"TO",780:"TT",788:"TN",792:"TR",795:"TM",
+    798:"TV",800:"UG",804:"UA",784:"AE",826:"GB",840:"US",858:"UY",860:"UZ",548:"VU",
+    862:"VE",704:"VN",887:"YE",894:"ZM",716:"ZW",104:"MM",
+    // Extra territories
+    344:"HK",158:"TW",702:"SG",
+    // Previously missing entries
+    352:"IS",688:"RS",499:"ME",807:"MK",834:"TZ",51:"AM",112:"BY",
+    148:"TD",384:"CI",428:"LV",728:"SS",417:"KG",
+  };
+
+  // Mainland bounding boxes for countries with problematic overseas territories
+  // Parts whose centroid falls outside this box get ISO_A2=null (won't match any country)
+  const MAINLAND_BBOX = {
+    'FR': { minLng: -10, maxLng: 16,  minLat: 40,  maxLat: 52  }, // Metropolitan France only
+    'FJ': { minLng: 155, maxLng: 180, minLat: -22, maxLat: -12 }, // Fiji proper (not spurious Atlantic part)
+    'ES': { minLng: -10, maxLng: 5,   minLat: 35,  maxLat: 44  }, // Spain (not Canary Islands far out)
+    'PT': { minLng: -10, maxLng: -6,  minLat: 36,  maxLat: 43  }, // Portugal mainland
+    'NL': { minLng: 3,   maxLng: 8,   minLat: 50,  maxLat: 54  }, // Netherlands (not Caribbean)
+  };
+
+  function getPartCentroid(ringCoords) {
+    const lngs = ringCoords.map(c => c[0]);
+    const lats  = ringCoords.map(c => c[1]);
+    return [
+      (Math.min(...lngs) + Math.max(...lngs)) / 2,
+      (Math.min(...lats) + Math.max(...lats)) / 2
+    ];
+  }
+
+  // Expand MultiPolygon features into individual Polygon parts so each can be
+  // independently matched; filter overseas territories for defined countries
+  const expandedFeatures = [];
+  countriesGeoData.features.forEach(f => {
+    const numId = parseInt(f.id);
+    const iso = NUM_TO_ISO[numId] || null;
+    if (f.geometry.type === 'Polygon') {
+      f.properties.ISO_A2 = iso;
+      expandedFeatures.push(f);
+    } else if (f.geometry.type === 'MultiPolygon') {
+      const bbox = iso ? MAINLAND_BBOX[iso] : null;
+      f.geometry.coordinates.forEach(polyCoords => {
+        const [cLng, cLat] = getPartCentroid(polyCoords[0]);
+        let partIso = iso;
+        if (bbox) {
+          const inside = cLng >= bbox.minLng && cLng <= bbox.maxLng &&
+                         cLat >= bbox.minLat && cLat <= bbox.maxLat;
+          if (!inside) partIso = null;
+        }
+        expandedFeatures.push({
+          type: 'Feature',
+          id: f.id,
+          properties: { ...f.properties, ISO_A2: partIso },
+          geometry: { type: 'Polygon', coordinates: polyCoords }
+        });
+      });
+    } else {
+      f.properties.ISO_A2 = iso;
+      expandedFeatures.push(f);
+    }
+  });
+  countriesGeoData = { type: 'FeatureCollection', features: expandedFeatures };
+
+  globe = Globe()
+    .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+    .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
+    .atmosphereColor('rgba(100,180,255,0.8)')
+    .atmosphereAltitude(0.15)
+    .backgroundColor('rgba(0,0,0,0)')
+    .polygonsData(countriesGeoData.features)
+    .polygonCapColor(getCountryColor)
+    .polygonSideColor(() => 'rgba(255,255,255,0.03)')
+    .polygonStrokeColor(() => 'rgba(255,255,255,0.18)')
+    .polygonAltitude(d => {
+      const iso = d.properties.ISO_A2;
+      return iso === currentCountry ? 0.018 : (iso === hoveredIso ? 0.012 : 0.002);
+    })
+    .onPolygonHover(handleHover)
+    .onPolygonClick(handleClick)
+    (document.getElementById('globe-container'));
+
+  // Auto rotate — full 360° unlimited
+  globe.controls().autoRotate = true;
+  globe.controls().autoRotateSpeed = 0.2;
+  globe.controls().enableDamping = true;
+  globe.controls().dampingFactor = 0.1;
+  globe.controls().minPolarAngle = 0;
+  globe.controls().maxPolarAngle = Math.PI;
+  globe.controls().minAzimuthAngle = -Infinity;
+  globe.controls().maxAzimuthAngle = Infinity;
+
+  // Pause auto-rotate while dragging; resume after 10s idle (if panel not open)
+  globe.controls().addEventListener('start', () => {
+    clearTimeout(rotateResumeTimer);
+    globe.controls().autoRotate = false;
+  });
+  globe.controls().addEventListener('end', () => {
+    clearTimeout(rotateResumeTimer);
+    rotateResumeTimer = setTimeout(() => {
+      if (!currentCountry) globe.controls().autoRotate = true;
+    }, 10000);
+  });
+
+  // Boost globe lighting
+  const THREE = globe.scene().children[0]?.constructor?.name ? window.THREE : null;
+  globe.scene().traverse(obj => {
+    if (obj.isDirectionalLight || obj.isAmbientLight) {
+      obj.intensity = Math.min(obj.intensity * 2.0, 4);
+    }
+  });
+
+  // HTML markers for visited countries
+  updateGlobeMarkers();
+
+  // Initial label
+  updateLangUI();
+  updateVisitedBtn();
+}
+
+function getCountryColor(feature) {
+  const iso = feature.properties.ISO_A2;
+  if (!iso) return 'rgba(0,0,0,0)';
+  if (iso === currentCountry) return 'rgba(255,220,50,0.55)';
+  if (iso === hoveredIso) return 'rgba(255,230,80,0.35)';
+  if (visitedCountries.has(iso)) return 'rgba(80,220,130,0.35)';
+  if (getCountryInfo(iso)) return 'rgba(255,255,255,0.05)';
+  return 'rgba(255,255,255,0.02)';
+}
+
+function refreshGlobe() {
+  if (!globe) return;
+  globe
+    .polygonCapColor(getCountryColor)
+    .polygonAltitude(d => {
+      const iso = d.properties.ISO_A2;
+      return iso === currentCountry ? 0.02 : (iso === hoveredIso ? 0.015 : 0.006);
+    });
+}
+
+// ═══════════════════════════════════════════════
+// MARKERS
+// ═══════════════════════════════════════════════
+function getCountryCenter(iso) {
+  if (!countriesGeoData) return null;
+  const feature = countriesGeoData.features.find(f => f.properties.ISO_A2 === iso);
+  if (!feature) return null;
+  try {
+    let coords = [];
+    const geom = feature.geometry;
+    if (geom.type === 'Polygon') coords = geom.coordinates[0];
+    else if (geom.type === 'MultiPolygon') coords = geom.coordinates[0][0];
+    if (!coords.length) return null;
+    const lngs = coords.map(c=>c[0]);
+    const lats = coords.map(c=>c[1]);
+    return {
+      lat: (Math.min(...lats)+Math.max(...lats))/2,
+      lng: (Math.min(...lngs)+Math.max(...lngs))/2
+    };
+  } catch(e) { return null; }
+}
+
+function updateGlobeMarkers() {
+  if (!globe) return;
+  const markers = [];
+  visitedCountries.forEach(iso => {
+    const data = TRAVEL_DATA[iso];
+    if (!data) return;
+    const center = getCountryCenter(iso);
+    if (!center) return;
+    markers.push({ ...center, iso, flag: data.flag });
+  });
+
+  globe
+    .htmlElementsData(markers)
+    .htmlElement(d => {
+      const el = document.createElement('div');
+      el.style.cssText = `
+        font-size: 18px; cursor: pointer; transform: translate(-50%,-100%);
+        filter: drop-shadow(0 0 6px rgba(74,222,128,0.8));
+        animation: floatMarker 2s ease-in-out infinite;
+        pointer-events: none;
+      `;
+      el.innerHTML = d.flag + '📍';
+      return el;
+    })
+    .htmlLat(d => d.lat)
+    .htmlLng(d => d.lng)
+    .htmlAltitude(0.03);
+}
+
+// ═══════════════════════════════════════════════
+// HOVER
+// ═══════════════════════════════════════════════
+let mouseX = 0, mouseY = 0;
+document.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+
+function handleHover(polygon, prevPolygon) {
+  const iso = polygon ? polygon.properties.ISO_A2 : null;
+  hoveredIso = iso;
+  refreshGlobe();
+
+  const tt = document.getElementById('tooltip');
+  if (!iso) { tt.style.display = 'none'; return; }
+
+  const info = getCountryInfo(iso);
+  if (!info) { tt.style.display = 'none'; return; }
+
+  const hasFull = !!TRAVEL_DATA[iso];
+  const rate = EXCHANGE_RATES[iso];
+
+  document.getElementById('tt-name').textContent = `${info.flag} ${info.name[lang]}`;
+
+  if (hasFull && info.bestMonths) {
+    const monthStr = info.bestMonths.map(m => MONTH_NAMES[lang][m-1]).join(' · ');
+    document.getElementById('tt-season').textContent =
+      lang === 'ko' ? `✈ 최적 시즌: ${monthStr}` : `✈ Best months: ${monthStr}`;
+    document.getElementById('tt-months').innerHTML = info.bestMonths.map(m =>
+      `<span class="tooltip-month-chip">${MONTH_NAMES[lang][m-1]}</span>`
+    ).join('');
+  } else {
+    document.getElementById('tt-season').textContent =
+      lang === 'ko' ? '여행 정보 준비 중이에요' : 'Travel info coming soon';
+    document.getElementById('tt-months').innerHTML = '';
+  }
+
+  if (rate) {
+    const rateStr = rate.rate >= 100
+      ? `1 ${rate.currency} = ${rate.rate.toLocaleString()} KRW`
+      : `1,000 ${rate.currency} = ${Math.round(rate.rate*1000).toLocaleString()} KRW`;
+    document.getElementById('tt-rate').textContent = `💱 ${rateStr}`;
+  } else {
+    document.getElementById('tt-rate').textContent = '';
+  }
+
+  document.getElementById('tt-hint').textContent =
+    lang === 'ko' ? '클릭하면 자세히 보기 →' : 'Click for details →';
+
+  tt.style.display = 'block';
+  positionTooltip();
+}
+
+function positionTooltip() {
+  const tt = document.getElementById('tooltip');
+  if (tt.style.display === 'none') return;
+  const pad = 16;
+  let x = mouseX + 16, y = mouseY + 16;
+  const w = tt.offsetWidth || 220;
+  const h = tt.offsetHeight || 120;
+  if (x + w > window.innerWidth - pad) x = mouseX - w - 16;
+  if (y + h > window.innerHeight - pad) y = mouseY - h - 16;
+  tt.style.left = x + 'px';
+  tt.style.top = y + 'px';
+}
+
+document.addEventListener('mousemove', positionTooltip);
+
+// ═══════════════════════════════════════════════
+// CLICK → OPEN PANEL
+// ═══════════════════════════════════════════════
+function handleClick(polygon) {
+  const iso = polygon ? polygon.properties.ISO_A2 : null;
+  if (!iso || !getCountryInfo(iso)) return;
+  openPanel(iso);
+}
+
+function openPanel(iso) {
+  const data = getCountryInfo(iso);
+  const fullData = TRAVEL_DATA[iso];
+  const rate = EXCHANGE_RATES[iso];
+  if (!data) return;
+  currentCountry = iso;
+  refreshGlobe();
+
+  // Animate globe to country — save current camera first for restore on close
+  const center = getCountryCenter(iso);
+  if (center && globe) {
+    savedPointOfView = globe.pointOfView();
+    globe.pointOfView({ lat: center.lat, lng: center.lng, altitude: 1.8 }, 1200);
+    globe.controls().autoRotate = false;
+  }
+
+  // Header
+  document.getElementById('panel-flag').textContent = data.flag;
+  const koEl = document.getElementById('panel-name-ko');
+  const enEl = document.getElementById('panel-name-en');
+  koEl.textContent = data.name.ko;
+  enEl.textContent = data.name.en;
+  koEl.style.display = lang === 'ko' ? 'block' : 'none';
+  enEl.style.display = lang === 'en' ? 'block' : 'none';
+
+  const regionBadge = document.getElementById('panel-region-badge');
+  const rInfo = REGION_INFO[data.region] || REGION_INFO['midafrica'];
+  regionBadge.textContent = rInfo[lang];
+  regionBadge.className = `panel-region-badge ${rInfo.badge}`;
+
+  // Month bar — only for countries with full data
+  const barEl = document.getElementById('panel-month-bar');
+  const chipsEl = document.getElementById('panel-month-chips');
+  if (fullData && fullData.bestMonths) {
+    barEl.innerHTML = MONTH_NAMES.en.map((_, i) => {
+      const active = fullData.bestMonths.includes(i+1);
+      return `<div class="month-tick">
+        <div class="tick-bar ${active?'active':'inactive'}"></div>
+        <span class="tick-label ${active?'active':''}">${MONTH_NAMES.en[i].slice(0,1)}</span>
+      </div>`;
+    }).join('');
+    chipsEl.innerHTML = fullData.bestMonths.map(m =>
+      `<span class="month-chip">${MONTH_NAMES[lang][m-1]}</span>`
+    ).join('');
+  } else {
+    barEl.innerHTML = `<div style="color:rgba(200,160,255,0.4);font-size:0.82rem;padding:8px 0;">${lang==='ko'?'여행 시즌 정보를 준비 중이에요 ✈':'Season info coming soon ✈'}</div>`;
+    chipsEl.innerHTML = '';
+  }
+
+  // Exchange rate
+  if (rate) {
+    const rateVal = rate.rate >= 100
+      ? `1 ${rate.symbol} = ${rate.rate.toLocaleString()} ₩`
+      : `1,000 ${rate.symbol} = ${Math.round(rate.rate*1000).toLocaleString()} ₩`;
+    document.getElementById('panel-rate-main').textContent = rateVal;
+    document.getElementById('panel-rate-sub').textContent =
+      `${rate.label[lang]} (${rate.currency})`;
+  } else {
+    document.getElementById('panel-rate-main').textContent =
+      lang === 'ko' ? '환율 정보 준비 중' : 'Rate info coming soon';
+    document.getElementById('panel-rate-sub').textContent = '';
+  }
+
+  // 2D map
+  renderCountryMap(iso);
+
+  // Info
+  document.getElementById('panel-weather').textContent =
+    fullData ? fullData.weather[lang] : (lang==='ko' ? '날씨 정보를 준비 중이에요.' : 'Weather info coming soon.');
+  document.getElementById('panel-tips').textContent =
+    fullData ? fullData.tips[lang] : (lang==='ko' ? '여행 팁을 준비 중이에요.' : 'Travel tips coming soon.');
+
+  // Visit button
+  updateVisitButton(iso);
+
+  // Section labels
+  updatePanelLabels();
+
+  const panel = document.getElementById('side-panel');
+  panel.style.overflowY = 'hidden';
+  panel.scrollTop = 0;
+  panel.classList.add('open');
+  document.getElementById('panel-backdrop').classList.add('open');
+  requestAnimationFrame(() => { panel.style.overflowY = ''; });
+}
+
+function updatePanelLabels() {
+  const labels = {
+    'txt-best-months-label': {ko:'최적 여행 시즌', en:'Best Travel Season'},
+    'txt-exchange-label':    {ko:'환율 (KRW 기준)', en:'Exchange Rate (KRW)'},
+    'txt-map-label':         {ko:'지도', en:'Map'},
+    'txt-weather-label':     {ko:'날씨 & 시즌', en:'Weather & Season'},
+    'txt-tips-label':        {ko:'여행 팁', en:'Travel Tips'},
+  };
+  Object.entries(labels).forEach(([id, t]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = t[lang];
+  });
+}
+
+function updateVisitButton(iso) {
+  const btn = document.getElementById('visit-btn');
+  const txt = document.getElementById('visit-btn-text');
+  if (visitedCountries.has(iso)) {
+    btn.className = 'visit-btn visited';
+    txt.textContent = lang === 'ko' ? '✓ 방문한 나라로 체크됨' : '✓ Marked as Visited';
+  } else {
+    btn.className = 'visit-btn not-visited';
+    txt.textContent = lang === 'ko' ? '+ 방문한 나라로 체크하기' : '+ Mark as Visited';
+  }
+}
+
+function closePanel() {
+  const panel = document.getElementById('side-panel');
+  const backdrop = document.getElementById('panel-backdrop');
+  panel.classList.add('closing');
+  panel.classList.remove('open');
+  backdrop.classList.remove('open');
+  setTimeout(() => panel.classList.remove('closing'), 350);
+  currentCountry = null;
+  refreshGlobe();
+  if (globe) {
+    clearTimeout(rotateResumeTimer);
+    globe.controls().autoRotate = true;
+    if (savedPointOfView) {
+      globe.pointOfView(savedPointOfView, 800);
+      savedPointOfView = null;
+    } else {
+      globe.pointOfView({ altitude: 2.5 }, 800);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════
+// 2D COUNTRY MAP
+// ═══════════════════════════════════════════════
+function renderCountryMap(iso) {
+  const svgEl = document.getElementById('country-map-svg');
+  svgEl.innerHTML = '';
+  if (!countriesGeoData) return;
+
+  const feature = countriesGeoData.features.find(f => f.properties.ISO_A2 === iso);
+  if (!feature) { svgEl.innerHTML = '<text x="50%" y="50%" fill="rgba(200,160,255,0.3)" text-anchor="middle" dominant-baseline="middle" font-size="12">지도 데이터 없음</text>'; return; }
+
+  const W = 320, H = 160;
+  const projection = d3.geoMercator().fitSize([W, H], feature);
+  const path = d3.geoPath().projection(projection);
+  const d = path(feature);
+
+  svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svgEl.innerHTML = `
+    <defs>
+      <radialGradient id="country-grad" cx="50%" cy="50%" r="60%">
+        <stop offset="0%" stop-color="rgba(168,85,247,0.6)"/>
+        <stop offset="100%" stop-color="rgba(100,40,200,0.3)"/>
+      </radialGradient>
+    </defs>
+    <path d="${d}" fill="url(#country-grad)" stroke="rgba(192,132,252,0.8)" stroke-width="1.5"/>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// VISITED
+// ═══════════════════════════════════════════════
+function toggleCurrentVisited() {
+  if (!currentCountry) return;
+  if (visitedCountries.has(currentCountry)) {
+    visitedCountries.delete(currentCountry);
+  } else {
+    visitedCountries.add(currentCountry);
+  }
+  localStorage.setItem('wtp_visited', JSON.stringify([...visitedCountries]));
+  updateVisitButton(currentCountry);
+  updateVisitedBtn();
+  updateVisitedDropdown();
+  refreshGlobe();
+  updateGlobeMarkers();
+}
+
+function updateVisitedBtn() {
+  document.getElementById('visited-count').textContent = visitedCountries.size;
+  document.getElementById('txt-countries').textContent =
+    lang === 'ko' ? `개국 방문` : ` visited`;
+}
+
+function toggleVisitedDropdown() {
+  visitedDropdownOpen = !visitedDropdownOpen;
+  const dd = document.getElementById('visited-dropdown');
+  const btn = document.getElementById('visited-btn');
+  if (visitedDropdownOpen) {
+    updateVisitedDropdown();
+    dd.classList.add('open');
+    btn.classList.add('active');
+  } else {
+    dd.classList.remove('open');
+    btn.classList.remove('active');
+  }
+}
+
+function updateVisitedDropdown() {
+  const listEl = document.getElementById('visited-list');
+  const titleEl = document.getElementById('txt-visited-title');
+  titleEl.textContent = lang === 'ko' ? '방문한 나라' : 'Countries Visited';
+
+  if (visitedCountries.size === 0) {
+    listEl.innerHTML = `<div class="visited-empty">${lang==='ko'?'아직 방문한 나라가 없어요 🌍':'No countries visited yet 🌍'}</div>`;
+    return;
+  }
+  listEl.innerHTML = [...visitedCountries].map(iso => {
+    const data = TRAVEL_DATA[iso];
+    if (!data) return '';
+    return `<div class="visited-item" onclick="openPanel('${iso}'); toggleVisitedDropdown();">
+      <span>${data.flag}</span>
+      <span>${data.name[lang]}</span>
+    </div>`;
+  }).join('');
+}
+
+document.addEventListener('click', e => {
+  if (visitedDropdownOpen &&
+      !e.target.closest('#visited-dropdown') &&
+      !e.target.closest('#visited-btn')) {
+    visitedDropdownOpen = false;
+    document.getElementById('visited-dropdown').classList.remove('open');
+    document.getElementById('visited-btn').classList.remove('active');
+  }
+});
+
+// ═══════════════════════════════════════════════
+// LANGUAGE
+// ═══════════════════════════════════════════════
+function toggleLang() {
+  lang = lang === 'ko' ? 'en' : 'ko';
+  localStorage.setItem('wtp_lang', lang);
+  updateLangUI();
+  if (currentCountry) openPanel(currentCountry);
+  updateVisitedBtn();
+  if (visitedDropdownOpen) updateVisitedDropdown();
+}
+
+function updateLangUI() {
+  document.getElementById('lang-btn').textContent = lang === 'ko' ? 'English' : '한국어';
+  document.getElementById('hint').textContent = lang === 'ko'
+    ? '🖱 드래그해서 지구본을 돌려보세요 · 나라를 클릭하면 여행 정보를 볼 수 있어요'
+    : '🖱 Drag to rotate · Click a country to explore travel info';
+  document.getElementById('brand-text').textContent =
+    lang === 'ko' ? '세계 여행 플래너' : 'World Travel Planner';
+}
+
+// Marker animation CSS
+const style = document.createElement('style');
+style.textContent = `@keyframes floatMarker {
+  0%,100% { transform: translate(-50%,-100%) translateY(0px); }
+  50% { transform: translate(-50%,-100%) translateY(-4px); }
+}`;
+document.head.appendChild(style);
+
+// ═══════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════
+initGlobe();
+
+// Close panel when clicking outside (left area / globe) — backdrop handles it now
+</script>
+</body>
+</html>
